@@ -111,12 +111,14 @@ export class RagService {
     });
     await this.messageRepo.save(userMessage);
 
-    // 3. Load conversation history (last 20 messages)
-    const history = await this.messageRepo.find({
-      where: { sessionId: session.id },
-      order: { createdAt: 'ASC' },
-      take: 20,
-    });
+    // 3. Load conversation history (last 20 messages, newest first, then back to chronological)
+    const history = (
+      await this.messageRepo.find({
+        where: { sessionId: session.id },
+        order: { createdAt: 'DESC' },
+        take: 20,
+      })
+    ).reverse();
 
     const messages: ModelMessage[] = history.map((msg) => ({
       role: msg.role as 'user' | 'assistant',

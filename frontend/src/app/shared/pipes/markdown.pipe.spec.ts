@@ -12,7 +12,6 @@ describe('MarkdownPipe', () => {
 
   it('should transform **bold** to <strong> tags', () => {
     const result = pipe.transform('**bold text**');
-    // SafeHtml toString gives the wrapped value; check via string conversion
     const html = result.toString();
     expect(html).toContain('<strong>');
     expect(html).toContain('bold text');
@@ -34,14 +33,16 @@ describe('MarkdownPipe', () => {
     expect(pipe.transform(undefined)).toBe('');
   });
 
-  it('should return a SafeHtml value, not a plain string', () => {
-    const result = pipe.transform('hello');
-    // SafeHtml objects created by bypassSecurityTrustHtml are not plain strings
-    expect(typeof result).not.toBe('string');
-    // They do have a changingThisBreaksApplicationSecurity property (Angular internal)
-    expect(
-      (result as unknown as Record<string, unknown>).changingThisBreaksApplicationSecurity,
-    ).toBeDefined();
+  it('should strip event handlers and scripts from untrusted HTML', () => {
+    const html = pipe.transform('hi <img src="x" onerror="alert(1)"><script>alert(2)</script>');
+    expect(html).not.toContain('onerror');
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('alert(2)');
+  });
+
+  it('should neutralize javascript: links', () => {
+    const html = pipe.transform('[click](javascript:alert(1))');
+    expect(html).not.toContain('href="javascript:');
   });
 
   it('should handle inline code', () => {

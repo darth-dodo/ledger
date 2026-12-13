@@ -7,7 +7,14 @@ import { createSqlQueryTool } from './sql-query.tool.js';
 // ---------------------------------------------------------------------------
 
 const mockQuery = vi.fn();
-const mockDataSource = { query: mockQuery } as unknown as DataSource;
+// SET statements issued by runReadOnlyQuery go to mockSet, the agent SQL to mockQuery
+const mockSet = vi.fn();
+const mockManager = {
+  query: (sql: string) => (sql.startsWith('SET ') ? mockSet(sql) : mockQuery(sql)),
+};
+const mockDataSource = {
+  transaction: (fn: (m: typeof mockManager) => Promise<unknown>) => fn(mockManager),
+} as unknown as DataSource;
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -85,6 +92,40 @@ describe('createSqlQueryTool', () => {
       expect(result.error).toContain('JOIN');
       expect(result.results).toEqual([]);
       expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    describe('rejects guard bypasses', () => {
+      const bypasses = [
+        ['comma join', 'SELECT * FROM transactions, chat_messages'],
+        ['aliased comma join', 'SELECT * FROM transactions t, chat_messages c'],
+        ['pg_ function without FROM', "SELECT pg_read_file('/etc/passwd')"],
+        ['pg_ function with FROM', "SELECT pg_read_file('/etc/passwd') FROM transactions"],
+        ['pg_catalog', 'SELECT * FROM transactions WHERE 1 IN (SELECT 1 FROM pg_catalog.pg_user)'],
+        [
+          'information_schema',
+          'SELECT * FROM transactions WHERE 1 IN (SELECT 1 FROM information_schema.tables)',
+        ],
+        ['quoted identifier', 'SELECT * FROM "chat_messages"'],
+        ['no FROM transactions', 'SELECT 1'],
+      ] as const;
+
+      for (const [name, sql] of bypasses) {
+        it(`rejects ${name}`, async () => {
+          const result = await execute(sql);
+
+          expect(result).toHaveProperty('error');
+          expect(mockQuery).not.toHaveBeenCalled();
+        });
+      }
+    });
+
+    it('runs the query in a read-only transaction with a statement timeout', async () => {
+      mockQuery.mockResolvedValue([]);
+
+      await execute('SELECT * FROM transactions');
+
+      expect(mockSet).toHaveBeenCalledWith('SET TRANSACTION READ ONLY');
+      expect(mockSet).toHaveBeenCalledWith("SET LOCAL statement_timeout = '5s'");
     });
 
     it('accepts valid SELECT from transactions', async () => {

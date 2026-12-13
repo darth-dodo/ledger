@@ -3,7 +3,14 @@ import type { DataSource } from 'typeorm';
 import { createChartDataTool } from './chart-data.tool.js';
 
 const mockQuery = vi.fn();
-const mockDataSource = { query: mockQuery } as unknown as DataSource;
+// SET statements issued by runReadOnlyQuery go to mockSet, the agent SQL to mockQuery
+const mockSet = vi.fn();
+const mockManager = {
+  query: (sql: string) => (sql.startsWith('SET ') ? mockSet(sql) : mockQuery(sql)),
+};
+const mockDataSource = {
+  transaction: (fn: (m: typeof mockManager) => Promise<unknown>) => fn(mockManager),
+} as unknown as DataSource;
 
 function buildTool() {
   return createChartDataTool(mockDataSource);
