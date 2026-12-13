@@ -1,7 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { DataSource } from 'typeorm';
-import { validateSql } from './validate-sql.js';
+import { runReadOnlyQuery, validateSql } from './validate-sql.js';
 
 export function createSqlQueryTool(dataSource: DataSource) {
   return tool({
@@ -23,7 +23,7 @@ export function createSqlQueryTool(dataSource: DataSource) {
       }
 
       try {
-        const results = await dataSource.query(safeSql);
+        const results = await runReadOnlyQuery(dataSource, safeSql);
         return { results, rowCount: (results as unknown[]).length };
       } catch (err) {
         return {

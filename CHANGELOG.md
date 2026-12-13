@@ -4,6 +4,15 @@ All notable changes to the Ledger project.
 
 ## [Unreleased]
 
+### Security
+
+- **Chat markdown XSS**: `MarkdownPipe` now sanitizes rendered HTML with Angular's sanitizer instead of `bypassSecurityTrustHtml`
+- **Agent SQL guard**: `sql_query` and `chart_data` run inside a read-only transaction with a 5s statement timeout; `validateSql` rejects comma joins, `pg_*` functions and catalogs, `information_schema`, double-quoted identifiers and queries without `FROM transactions`
+
+### Fixed
+
+- **Chat history**: loads the last 20 messages (was the first 20) and keeps them in chronological order
+
 ## M6 — Groq LLM + Ollama Embeddings
 
 ### Changed

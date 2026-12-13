@@ -1,7 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import type { DataSource } from 'typeorm';
-import { validateSql } from './validate-sql.js';
+import { runReadOnlyQuery, validateSql } from './validate-sql.js';
 
 export function createChartDataTool(dataSource: DataSource) {
   return tool({
@@ -26,7 +26,7 @@ export function createChartDataTool(dataSource: DataSource) {
       }
 
       try {
-        const rows = (await dataSource.query(safeSql)) as Record<string, unknown>[];
+        const rows = (await runReadOnlyQuery(dataSource, safeSql)) as Record<string, unknown>[];
         const labels = rows.map((r) => String(r.label ?? ''));
         const values = rows.map((r) => Number(r.value ?? 0));
 

@@ -201,16 +201,17 @@ describe('RagService', () => {
 
       expect(messageRepo.find).toHaveBeenCalledWith({
         where: { sessionId: 'session-1' },
-        order: { createdAt: 'ASC' },
+        order: { createdAt: 'DESC' },
         take: 20,
       });
     });
 
-    it('maps history messages to ModelMessage format', async () => {
+    it('maps history messages to ModelMessage format in chronological order', async () => {
+      // Repository returns newest first (DESC); the service reverses to chronological
       messageRepo.find.mockResolvedValue([
-        { role: 'user', content: 'Hi', createdAt: new Date() },
-        { role: 'assistant', content: 'Hello!', createdAt: new Date() },
         { role: 'user', content: 'How much did I spend?', createdAt: new Date() },
+        { role: 'assistant', content: 'Hello!', createdAt: new Date() },
+        { role: 'user', content: 'Hi', createdAt: new Date() },
       ]);
 
       await service.chat(null, 'How much did I spend?');
